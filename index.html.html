@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EcoCampus ITSCH · Monitoreo hídrico y eléctrico</title>
+<meta name="claude:search" content="Tablero web de monitoreo de agua y energía eléctrica para un campus del Instituto Tecnológico Superior de Ciudad Hidalgo. Muestra lecturas simuladas en vivo, gráficas con umbrales, alertas por fuga o sobrecarga, una base de datos relacional consultable, reportes comunitarios y un análisis costo-beneficio interactivo. Similar a un dashboard de telemetría IoT.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#16231f;--mut:#5d6b66;--line:#e0dacb;--acc:#0f6b5c;--accsoft:#dcefe9;--water:#1f78b4;--pow:#b86a0c;--bad:#c0392b;--badsoft:#fbe3df;--ok:#2f8f5b;--side:#12332d;--sideink:#cfe3dc;
+--sans:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'JetBrains Mono',ui-monospace,Consolas,monospace;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1614;--card:#16211e;--ink:#e8efe9;--mut:#9fb0a9;--line:#263631;--acc:#3fc1a5;--accsoft:#173a33;--water:#5aa9e0;--pow:#e8a33d;--bad:#ff6b5b;--badsoft:#3b1d1a;--ok:#52c487;--side:#0a1210;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1614;--card:#16211e;--ink:#e8efe9;--mut:#9fb0a9;--line:#263631;--acc:#3fc1a5;--accsoft:#173a33;--water:#5aa9e0;--pow:#e8a33d;--bad:#ff6b5b;--badsoft:#3b1d1a;--ok:#52c487;--side:#0a1210;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
+a{color:inherit;text-decoration:none}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+.side{background:var(--side);color:var(--sideink);padding:calc(22px + env(safe-area-inset-top,0px)) 16px 20px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
+.brand{font-weight:800;font-size:19px;color:#fff;letter-spacing:-.3px}.brand small{display:block;font-weight:600;font-size:11px;color:#8fb8ab;letter-spacing:.8px;text-transform:uppercase;margin-top:2px}
+.side nav{display:flex;flex-direction:column;gap:4px;margin-top:22px}
+.side a{padding:10px 12px;border-radius:10px;font-weight:600;font-size:14px;display:flex;gap:10px;align-items:center}
+.side a:hover{background:rgba(255,255,255,.07)}.side a.on{background:#e9f6f1;color:#0c4a40}
+.side .foot{margin-top:auto;font-size:11px;color:#8fb8ab;line-height:1.4}
+.content{padding:0 28px 40px;min-width:0}
+.banner{position:sticky;top:0;z-index:5;background:var(--bad);color:#fff;border-radius:0 0 12px 12px;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-weight:700;font-size:14px}
+.banner[hidden]{display:none}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:26px 0 18px}
+h1{margin:0;font-size:26px;letter-spacing:-.6px;font-weight:800}.sub{color:var(--mut);margin:2px 0 0;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:p 1.6s infinite}.dot.bad{background:var(--bad)}
+@keyframes p{50%{opacity:.3}}
+.mono{font-family:var(--mono)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid{display:grid;gap:16px}.g4{grid-template-columns:repeat(4,1fr)}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}
+.card h2{margin:0 0 4px;font-size:16px;font-weight:800}.card h3{margin:0 0 6px;font-size:14px}
+.lbl{font-size:11px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:var(--mut)}
+.big{font:700 32px/1.1 var(--mono);margin:8px 0 4px;letter-spacing:-1px}.big small{font:600 13px var(--sans);color:var(--mut);letter-spacing:0}
+.kpi{border-top:4px solid var(--c,var(--acc))}.kpi.bad{background:var(--badsoft);border-top-color:var(--bad)}
+.muted{color:var(--mut);font-size:13px}
+.tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:99px;background:var(--accsoft);color:var(--acc)}
+.tag.bad{background:var(--badsoft);color:var(--bad)}.tag.warn{background:#fdf0d4;color:#8a5a00}
+.bar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+label{font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--mut);display:block;margin-bottom:4px}
+select,input,textarea{font:inherit;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 11px;max-width:100%}
+textarea{width:100%;min-height:70px}input[type=range]{padding:0;width:100%;accent-color:var(--acc)}
+button{font:inherit;font-weight:700;font-size:13px;border:0;border-radius:10px;padding:9px 14px;cursor:pointer;background:var(--acc);color:#fff}
+button.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}button.bad{background:var(--bad)}button.pow{background:var(--pow)}button.sm{padding:5px 10px;font-size:12px}
+.banner button{background:#fff;color:var(--bad)}
+.sim{margin-left:auto;border:1px dashed var(--line);border-radius:12px;padding:10px 12px}.sim .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+svg.ch{width:100%;height:auto;display:block}svg.ch text{font:11px var(--mono);fill:var(--mut)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--mut);padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.alert{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--badsoft);border-left:4px solid var(--bad);margin-top:8px;font-size:13px}
+.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.schema .t{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.schema .t b{display:block;background:var(--acc);color:#fff;padding:7px 12px;font-size:13px}
+.schema .t div{padding:4px 12px;font:12px var(--mono);border-top:1px solid var(--line)}
+.pk{color:var(--pow);font-weight:700}.fk{color:var(--water);font-weight:700}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;font:12px/1.5 var(--mono);margin:8px 0 0}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700}
+.step{display:flex;gap:12px;margin-top:10px}.step i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 13px var(--mono);font-style:normal}
+.field{margin-bottom:12px}
+.inc{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}.inc .h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.cmp li{margin:6px 0}ul{padding-left:18px;margin:8px 0 0}
+.toasts{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;flex-direction:column;gap:8px;max-width:340px}
+.toast{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+section[hidden]{display:none}
+@media (max-width:1000px){.g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:1fr}}
+@media (max-width:860px){
+.app{grid-template-columns:1fr}
+.side{position:fixed;inset:auto 0 0 0;top:auto;height:auto;flex-direction:row;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));z-index:10}
+.side .brand,.side .foot{display:none}.side nav{flex-direction:row;margin:0;width:100%;justify-content:space-around}
+.side a{flex-direction:column;gap:0;font-size:11px;padding:6px 8px;text-align:center}
+.content{padding:0 14px 96px}.g2{grid-template-columns:1fr}.sim{margin-left:0;width:100%}h1{font-size:22px}}
+@media (max-width:520px){.g4{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="brand">EcoCampus<small>ITSCH · TecNM</small></div>
+  <nav aria-label="Secciones">
+    <a href="#tablero" data-v="tablero"><span>📊</span>Tablero</a>
+    <a href="#datos" data-v="datos"><span>🗄️</span>Base de datos</a>
+    <a href="#gobernanza" data-v="gobernanza"><span>🤝</span>Gobernanza</a>
+    <a href="#plan" data-v="plan"><span>📈</span>Plan ejecutivo</a>
+  </nav>
+  <div class="foot">Proyecto interdisciplinario ISC + IGE · 5.º semestre.<br>Datos simulados con fines demostrativos.</div>
+</aside>
+<div class="content">
+  <div id="banner" class="banner" role="alert" hidden><span id="bannerTxt"></span><span><button onclick="location.hash='#gobernanza'">Ver protocolo</button></span></div>
+  <div class="top">
+    <div><h1 id="ttl">Tablero de monitoreo</h1><p class="sub" id="sub"></p></div>
+    <div class="chip"><span class="dot" id="dot"></span><span id="sys">Telemetría activa</span><span class="mono" id="clk">--:--:--</span></div>
+  </div>
+
+  <!-- TABLERO -->
+  <section id="v-tablero">
+    <div class="bar">
+      <div><label for="fB">Edificio / zona</label><select id="fB"></select></div>
+      <div><label for="fP">Periodo</label><select id="fP"><option value="live">En vivo (últimas lecturas)</option><option value="24h">Últimas 24 horas</option><option value="7d">Últimos 7 días</option></select></div>
+      <div class="sim"><span class="lbl">Simulador de anomalías (demo)</span>
+        <div class="row"><button class="pow" onclick="sim('Aw')">💧 Fuga en Edif. A</button><button class="bad" onclick="sim('Lp')">⚡ Sobrecarga en Labs</button><button class="alt" onclick="restore()">↺ Restaurar</button></div></div>
+    </div>
+    <div class="grid g4" id="kpis"></div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h2>Consumo de agua</h2><p class="muted" id="wCap"></p><div id="cW"></div></div>
+      <div class="card"><h2>Consumo eléctrico</h2><p class="muted" id="pCap"></p><div id="cP"></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h2>Estado por zona</h2><div class="wrap"><table id="zones"></table></div></div>
+      <div class="card"><h2>Alertas activas</h2><div id="alerts"></div></div>
+    </div>
+  </section>
+
+  <!-- DATOS -->
+  <section id="v-datos" hidden>
+    <div class="card" style="margin-bottom:16px"><h2>Esquema relacional (3FN)</h2>
+      <p class="muted">Cada lectura pertenece a un sensor, cada sensor a un edificio, y cada alerta nace de una lectura fuera de umbral.</p>
+      <div class="schema">
+        <div class="t"><b>edificios</b><div><span class="pk">PK</span> id_edificio</div><div>nombre_zona</div><div>superficie_m2</div></div>
+        <div class="t"><b>sensores</b><div><span class="pk">PK</span> id_sensor</div><div><span class="fk">FK</span> id_edificio</div><div>tipo_recurso</div><div>umbral_maximo</div></div>
+        <div class="t"><b>lecturas</b><div><span class="pk">PK</span> id_lectura</div><div><span class="fk">FK</span> id_sensor</div><div>marca_tiempo</div><div>valor_medido</div></div>
+        <div class="t"><b>alertas</b><div><span class="pk">PK</span> id_alerta</div><div><span class="fk">FK</span> id_lectura</div><div>severidad</div><div>atendida</div></div>
+        <div class="t"><b>reportes</b><div><span class="pk">PK</span> folio</div><div><span class="fk">FK</span> id_edificio</div><div>categoria</div><div>estatus</div></div>
+      </div>
+      <details><summary>Ver script SQL de referencia</summary><pre>CREATE TABLE edificios (id_edificio INT PRIMARY KEY, nombre_zona VARCHAR(80) NOT NULL, superficie_m2 INT);
+CREATE TABLE sensores (id_sensor INT PRIMARY KEY, id_edificio INT NOT NULL REFERENCES edificios,
+  tipo_recurso VARCHAR(10) CHECK (tipo_recurso IN ('agua','energia')), umbral_maximo DECIMAL(8,2) NOT NULL);
+CREATE TABLE lecturas (id_lectura BIGINT PRIMARY KEY, id_sensor INT NOT NULL REFERENCES sensores,
+  marca_tiempo TIMESTAMP NOT NULL, valor_medido DECIMAL(8,2) NOT NULL);
+CREATE TABLE alertas (id_alerta INT PRIMARY KEY, id_lectura BIGINT NOT NULL REFERENCES lecturas,
+  severidad VARCHAR(10), desviacion_pct DECIMAL(5,1), atendida BOOLEAN DEFAULT FALSE);
+CREATE TABLE reportes (folio VARCHAR(16) PRIMARY KEY, id_edificio INT REFERENCES edificios,
+  categoria VARCHAR(40), estatus VARCHAR(20));</pre></details>
+    </div>
+    <div class="card"><h2>Tabla: lecturas de consumo</h2><p class="muted">Cada ciclo de telemetría inserta registros aquí. Se guardan en este navegador.</p>
+      <div class="bar" style="margin-top:10px">
+        <div><label for="dB">Zona</label><select id="dB"></select></div>
+        <div><label for="dR">Recurso</label><select id="dR"><option value="">Todos</option><option value="w">Agua</option><option value="p">Energía</option></select></div>
+        <div><label for="dS">Estado</label><select id="dS"><option value="">Todos</option><option>Normal</option><option>Alerta</option></select></div>
+        <button class="alt" onclick="copyCsv()">Copiar CSV</button><span class="muted" id="dCount"></span>
+      </div>
+      <textarea id="csvBox" hidden readonly></textarea>
+      <div class="wrap"><table id="dTbl"></table></div>
+    </div>
+  </section>
+
+  <!-- GOBERNANZA -->
+  <section id="v-gobernanza" hidden>
+    <div class="grid g3">
+      <div class="card"><span class="lbl">1 · Comunidad</span><h3>Consulta y reporta</h3><p class="muted">Revisa el tablero abierto y levanta un folio con evidencia ante fugas o equipos encendidos sin uso.</p><span class="tag">Reporte en menos de 15 min</span></div>
+      <div class="card"><span class="lbl">2 · Mantenimiento</span><h3>Atiende por severidad</h3><p class="muted">Recibe alertas automáticas y folios priorizados, pasando de lo correctivo a lo preventivo.</p><span class="tag">Alertas críticas: 2 h o menos</span></div>
+      <div class="card"><span class="lbl">3 · Comité de sustentabilidad</span><h3>Audita y mejora</h3><p class="muted">Revisa indicadores cada mes con el ciclo PHVA y publica informes de transparencia.</p><span class="tag">Revisión mensual</span></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h2>Protocolo ante una alerta</h2>
+        <div class="step"><i>1</i><div><b>Detectar</b><br><span class="muted">El sistema compara cada lectura contra el umbral del sensor.</span></div></div>
+        <div class="step"><i>2</i><div><b>Notificar</b><br><span class="muted">Aviso visual en el tablero y folio para Mantenimiento.</span></div></div>
+        <div class="step"><i>3</i><div><b>Atender</b><br><span class="muted">Inspección en sitio según urgencia (alta 2 h, media 12 h, baja 24 h).</span></div></div>
+        <div class="step"><i>4</i><div><b>Verificar</b><br><span class="muted">Se confirma que la lectura volvió a rango y se cierra el folio.</span></div></div>
+        <h2 style="margin-top:22px">Registrar incidencia</h2>
+        <div class="field"><label for="iN">Nombre o matrícula</label><input id="iN" style="width:100%"></div>
+        <div class="field"><label for="iB">Zona</label><select id="iB"></select></div>
+        <div class="field"><label for="iT">Tipo</label><select id="iT"><option>Fuga de agua</option><option>Luces o equipos encendidos</option><option>Falla eléctrica</option><option>Desperdicio en riego</option></select></div>
+        <div class="field"><label for="iU">Urgencia</label><select id="iU"><option>Alta (2 h)</option><option>Media (12 h)</option><option>Baja (24 h)</option></select></div>
+        <div class="field"><label for="iD">Descripción</label><textarea id="iD"></textarea></div>
+        <button onclick="addInc()">Generar folio</button>
+      </div>
+      <div class="card"><h2>Bandeja de seguimiento</h2><p class="muted" id="incSum"></p><div id="incList"></div></div>
+    </div>
+  </section>
+
+  <!-- PLAN -->
+  <section id="v-plan" hidden>
+    <div class="grid g2">
+      <div class="card"><span class="tag warn">Esquema actual</span><h3 style="margin-top:8px">Reactivo y manual</h3><ul class="cmp"><li>Las fugas se notan hasta que llega el recibo.</li><li>Bitácoras en papel sin historial ni indicadores.</li><li>La comunidad no participa en la gestión.</li><li>Mantenimiento de emergencia, más caro.</li></ul></div>
+      <div class="card"><span class="tag">Con EcoCampus</span><h3 style="margin-top:8px">Preventivo, con datos y participativo</h3><ul class="cmp"><li>Alertas tempranas por desviación de flujo o demanda.</li><li>Base de datos con trazabilidad para auditorías.</li><li>Tablero abierto y folios comunitarios.</li><li>Ahorro operativo estimado de 18% a 25%.</li></ul></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Calculadora costo-beneficio (MXN)</h2><p class="muted">Mueve los controles para proyectar inversión, ahorro y retorno.</p>
+      <div class="grid g3" style="margin:12px 0">
+        <div><label for="cN">Edificios instrumentados: <b id="cNv"></b></label><input type="range" id="cN" min="1" max="8" value="3"></div>
+        <div><label for="cS">Ahorro logrado: <b id="cSv"></b></label><input type="range" id="cS" min="8" max="35" value="22"></div>
+        <div><label for="cC">Costo del nodo por edificio: <b id="cCv"></b></label><input type="range" id="cC" min="10000" max="30000" step="500" value="18500"></div>
+      </div>
+      <div class="grid g4" id="roi"></div>
+      <p class="muted" style="margin-top:10px">Supone un gasto base de $270,000 al año por edificio entre agua y luz. Es una proyección, no una medición.</p>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Indicadores de seguimiento (proyección)</h2>
+      <div class="grid g4" style="margin-top:10px">
+        <div><span class="lbl">Agua evitada</span><div class="big">1,140<small> m³/año</small></div></div>
+        <div><span class="lbl">CO₂ evitado</span><div class="big">18.6<small> t/año</small></div></div>
+        <div><span class="lbl">Disponibilidad</span><div class="big">99.2<small> %</small></div></div>
+        <div><span class="lbl">Atención en SLA</span><div class="big">94<small> %</small></div></div>
+      </div></div>
+    <div class="card" style="margin-top:16px"><h2>Ruta de escalamiento</h2>
+      <div class="grid g3" style="margin-top:10px"><div><b>Fase 1 · Piloto</b><p class="muted">3 zonas, sensores de flujo y consumo, tablero y folios.</p></div><div><b>Fase 2 · Ampliación</b><p class="muted">Más edificios, alertas por correo y comparativo mensual.</p></div><div><b>Fase 3 · Institucional</b><p class="muted">Metas semestrales y reporte público de transparencia.</p></div></div></div>
+  </section>
+</div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const B=[{id:'A',n:'Edificio A · Sistemas y Gestión',s:'Edif. A',w:7.2,p:14.8,wt:12,pt:22},
+ {id:'B',n:'Edificio B · Aulas Generales',s:'Edif. B',w:6.4,p:11.2,wt:10,pt:18},
+ {id:'L',n:'Laboratorios de Cómputo',s:'Labs',w:4.8,p:16.6,wt:8,pt:25}];
+const R={w:{n:'Agua',u:'L/min',v:'--water'},p:{n:'Energía',u:'kW',v:'--pow'}};
+const bn=id=>B.find(b=>b.id===id);
+const rnd=x=>{x=Math.sin(x)*10000;return x-Math.floor(x)};
+const prof=d=>{const h=d.getHours(),k=d.getDay();let f=h<6?.15:h<8?.5:h<15?1:h<19?.7:h<22?.3:.15;return k==0||k==6?f*.3+.04:f};
+const hms=d=>d.toLocaleTimeString('es-MX',{hour12:false});
+const fmt=n=>'$'+Math.round(n).toLocaleString('es-MX');
+
+// ---- Estado y persistencia (localStorage, siempre protegido)
+let S={rec:[],alerts:[],inc:[],rn:1000,ino:41};
+try{const j=JSON.parse(localStorage.getItem('ecocampus_v2')||'null');if(j&&j.rec)S=j}catch(e){}
+const save=()=>{try{localStorage.setItem('ecocampus_v2',JSON.stringify(S))}catch(e){}};
+const flags={};
+// ---- Historia horaria (7 días) y buffer en vivo
+const now0=new Date(),hist={},live={},liveL=[];
+B.forEach((b,bi)=>{hist[b.id]={};live[b.id]={};['w','p'].forEach((r,ri)=>{
+  hist[b.id][r]=Array.from({length:168},(_,i)=>{const i2=167-i,d=new Date(now0-i2*36e5);return b[r]*prof(d)*(1+(rnd(i2*7+bi*3+ri)-.5)*.2)});
+  live[b.id][r]=Array.from({length:30},()=>b[r]*prof(now0)*(1+(Math.random()-.5)*.12));});});
+for(let i=29;i>=0;i--)liveL.push(hms(new Date(now0-i*3000)));
+if(!S.rec.length){for(let i=0;i<14;i++){const b=B[i%3],r=i%2?'p':'w',v=hist[b.id][r][167-i];S.rec.push({id:'REG-'+(1013-i),t:+now0-i*36e5,b:b.id,r,v,thr:b[r+'t'],st:'Normal'})}S.rn=1013}
+if(!S.inc.length)S.inc=[
+ {f:'INC-2026-041',who:'Carlos Méndez (ISC)',b:'Sanitarios Planta Baja',ty:'Fuga de agua',u:'Alta (2 h)',d:'Llave mezcladora con goteo continuo.',st:'En atención',t:+now0-35*6e4},
+ {f:'INC-2026-040',who:'Dra. Sofía Ramírez (IGE)',b:'Edificio B · Aulas Generales',ty:'Luces o equipos encendidos',u:'Media (12 h)',d:'Proyector y luces encendidos en aula B-4 sin grupo.',st:'Resuelto',t:+now0-120*6e4},
+ {f:'INC-2026-039',who:'Luis Torres (IGE)',b:'Laboratorios de Cómputo',ty:'Falla eléctrica',u:'Alta (2 h)',d:'Variación de voltaje en la fila 3.',st:'Abierto',t:+now0-12*6e4}];
+
+// ---- Series para gráficas
+function series(r,sel,per){
+  const L=sel==='all'?B:[bn(sel)];let data,labels;
+  const get=b=>per==='live'?live[b.id][r].slice():per==='24h'?hist[b.id][r].slice(-24).map((v,i,a)=>(flags[b.id+r]&&i>=a.length-2)?Math.max(v,b[r+'t']*1.25):v):
+    Array.from({length:7},(_,k)=>{const s=hist[b.id][r].slice(k*24,k*24+24);return s.reduce((x,y)=>x+y,0)/24});
+  data=L.map(get).reduce((a,c)=>a.map((v,i)=>v+c[i]));
+  if(per==='live')labels=liveL;
+  else if(per==='24h')labels=Array.from({length:24},(_,i)=>String(new Date(+now0-(23-i)*36e5).getHours()).padStart(2,'0')+':00');
+  else labels=Array.from({length:7},(_,i)=>new Date(+now0-(6-i)*864e5).toLocaleDateString('es-MX',{weekday:'short'}));
+  return{data,labels,thr:L.reduce((s,b)=>s+b[r+'t'],0)};
+}
+function chart(r,sel,per){
+  const {data,labels,thr}=series(r,sel,per),W=640,H=230,l=42,rr=10,t=12,bt=28;
+  const mx=Math.max(thr*1.15,Math.max(...data)*1.1),x=i=>l+i*(W-l-rr)/(data.length-1),y=v=>t+(1-v/mx)*(H-t-bt);
+  const last=data[data.length-1],bad=last>thr,col=bad?'var(--bad)':`var(${R[r].v})`;
+  const pts=data.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ');
+  let g='';for(let k=0;k<=4;k++){const v=mx*k/4;g+=`<line x1="${l}" x2="${W-rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${y(v)+4}" text-anchor="end">${v.toFixed(0)}</text>`}
+  const step=Math.ceil(data.length/6);let xl='';labels.forEach((s,i)=>{if(i%step===0||i===data.length-1&&0)xl+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${s}</text>`});
+  return`<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica de ${R[r].n}">${g}${xl}
+  <polygon points="${l},${H-bt} ${pts} ${W-rr},${H-bt}" fill="${col}" opacity=".12"/>
+  <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="${l}" x2="${W-rr}" y1="${y(thr)}" y2="${y(thr)}" stroke="var(--bad)" stroke-dasharray="6 4"/>
+  <text x="${W-rr}" y="${y(thr)-5}" text-anchor="end" style="fill:var(--bad)">umbral ${thr.toFixed(0)} ${R[r].u}</text>
+  <circle cx="${x(data.length-1)}" cy="${y(last)}" r="5" fill="${col}"/></svg>`;
+}
+
+// ---- Telemetría
+function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;$('#toasts').appendChild(e);setTimeout(()=>e.remove(),4500)}
+function sim(k){flags[k[0]==='A'?'Aw':'Lp']=true;toast(k==='Aw'?'Simulando fuga de agua en el Edificio A…':'Simulando sobrecarga en Laboratorios…')}
+function restore(){Object.keys(flags).forEach(k=>delete flags[k]);S.alerts.forEach(a=>a.ok=true);save();toast('Operación normal restablecida.');draw()}
+function tick(){
+  const d=new Date();liveL.push(hms(d));liveL.shift();
+  B.forEach(b=>['w','p'].forEach(r=>{
+    let v=b[r]*prof(d)*(1+(Math.random()-.5)*.14);const thr=b[r+'t'];
+    if(flags[b.id+r])v=Math.max(v,thr*(1.2+Math.random()*.15));
+    live[b.id][r].push(v);live[b.id][r].shift();
+    if(v>thr&&!S.alerts.some(a=>a.b===b.id&&a.r===r&&!a.ok)){
+      const id=++S.rn;S.rec.unshift({id:'REG-'+id,t:+d,b:b.id,r,v,thr,st:'Alerta'});
+      S.alerts.unshift({b:b.id,r,v,thr,t:+d,ok:false,pct:(v/thr-1)*100});
+      toast(`Alerta: ${R[r].n} fuera de rango en ${b.s}`);}}));
+  const b=B[S.rn%3],r=S.rn%2?'p':'w',v=live[b.id][r][29];
+  S.rec.unshift({id:'REG-'+(++S.rn),t:+d,b:b.id,r,v,thr:b[r+'t'],st:v>b[r+'t']?'Alerta':'Normal'});
+  S.rec.length=Math.min(S.rec.length,300);S.alerts.length=Math.min(S.alerts.length,40);save();draw();
+}
+function draw(){
+  const d=new Date();$('#clk').textContent=hms(d);
+  const act=S.alerts.filter(a=>!a.ok);
+  $('#banner').hidden=!act.length;$('#dot').className='dot'+(act.length?' bad':'');$('#sys').textContent=act.length?'Anomalía detectada':'Telemetría activa';
+  if(act.length)$('#bannerTxt').textContent=`⚠ ${act.length} alerta(s): ${[...new Set(act.map(a=>R[a.r].n+' en '+bn(a.b).s))].join(' · ')}`;
+  if(!$('#v-tablero').hidden)drawDash(act);
+  if(!$('#v-datos').hidden)drawTbl();
+}
+function drawDash(act){
+  const sel=$('#fB').value,per=$('#fP').value,L=sel==='all'?B:[bn(sel)],nowH=new Date().getHours()+1;
+  const cur=r=>L.reduce((s,b)=>s+live[b.id][r][29],0),thr=r=>L.reduce((s,b)=>s+b[r+'t'],0);
+  const tot=r=>L.reduce((s,b)=>s+hist[b.id][r].slice(-nowH).reduce((x,y)=>x+y,0),0);
+  const k=(r,c)=>{const v=cur(r),bad=v>thr(r);return`<div class="card kpi ${bad?'bad':''}" style="--c:var(${c})"><span class="lbl">${R[r].n} ahora</span><div class="big">${v.toFixed(1)} <small>${R[r].u}</small></div><span class="muted">Hoy: ${r==='w'?(tot(r)*60/1000).toFixed(1)+' m³':tot(r).toFixed(0)+' kWh'}</span> <span class="tag ${bad?'bad':''}">${bad?'Fuera de rango':'Umbral '+thr(r).toFixed(0)}</span></div>`};
+  const na=act.filter(a=>sel==='all'||a.b===sel).length;
+  $('#kpis').innerHTML=k('w','--water')+k('p','--pow')+`<div class="card kpi ${na?'bad':''}"><span class="lbl">Alertas activas</span><div class="big">${na}</div><span class="muted">${na?'Requieren atención':'Sin pendientes'}</span></div>
+  <div class="card kpi"><span class="lbl">Sensores en línea</span><div class="big">6 <small>/ 6</small></div><span class="muted">Última lectura ${hms(new Date())}</span></div>`;
+  $('#cW').innerHTML=chart('w',sel,per);$('#cP').innerHTML=chart('p',sel,per);
+  const cap=per==='live'?'Cada punto es una lectura (cada 3 s)':per==='24h'?'Promedio por hora':'Promedio diario';
+  $('#wCap').textContent=cap+' · L/min';$('#pCap').textContent=cap+' · kW';
+  $('#zones').innerHTML='<tr><th>Zona</th><th>Agua</th><th>Energía</th><th>Estado</th></tr>'+B.map(b=>{const a=act.some(x=>x.b===b.id);return`<tr><td>${b.n}</td><td class="mono">${live[b.id].w[29].toFixed(1)}</td><td class="mono">${live[b.id].p[29].toFixed(1)}</td><td><span class="tag ${a?'bad':''}">${a?'Alerta':'Normal'}</span></td></tr>`}).join('');
+  $('#alerts').innerHTML=act.length?act.map((a,i)=>`<div class="alert"><span><b>${R[a.r].n}</b> en ${bn(a.b).s}: ${a.v.toFixed(1)} ${R[a.r].u} (+${a.pct.toFixed(0)}% sobre el umbral)</span><button class="sm" onclick="ack(${S.alerts.indexOf(a)})">Atender</button></div>`).join(''):'<p class="muted">Todo en orden. Usa el simulador para generar una anomalía.</p>';
+}
+function ack(i){S.alerts[i].ok=true;save();toast('Alerta marcada como atendida.');draw()}
+
+// ---- Base de datos
+function drawTbl(){
+  const b=$('#dB').value,r=$('#dR').value,s=$('#dS').value;
+  const rows=S.rec.filter(x=>(!b||x.b===b)&&(!r||x.r===r)&&(!s||x.st===s));
+  $('#dCount').textContent=`${rows.length} registros (se muestran 40)`;
+  $('#dTbl').innerHTML='<tr><th>ID</th><th>Fecha y hora</th><th>Zona</th><th>Recurso</th><th>Lectura</th><th>Umbral</th><th>Estado</th></tr>'+
+  rows.slice(0,40).map(x=>`<tr><td class="mono">${x.id}</td><td>${new Date(x.t).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'medium',hour12:false})}</td><td>${bn(x.b).n}</td><td>${R[x.r].n}</td><td class="mono">${x.v.toFixed(1)} ${R[x.r].u}</td><td class="mono">${x.thr}</td><td><span class="tag ${x.st==='Alerta'?'bad':''}">${x.st}</span></td></tr>`).join('');
+}
+function copyCsv(){
+  const csv='id,fecha,zona,recurso,lectura,unidad,umbral,estado\n'+S.rec.map(x=>[x.id,new Date(x.t).toISOString(),bn(x.b).n,R[x.r].n,x.v.toFixed(2),R[x.r].u,x.thr,x.st].join(',')).join('\n');
+  const box=$('#csvBox');box.value=csv;
+  const show=()=>{box.hidden=false;box.select();toast('Copia el CSV con Ctrl+C.')};
+  try{navigator.clipboard.writeText(csv).then(()=>toast('CSV copiado al portapapeles.'),show)}catch(e){show()}
+}
+
+// ---- Gobernanza
+function drawInc(){
+  const ab=S.inc.filter(i=>i.st!=='Resuelto').length;
+  $('#incSum').textContent=`${ab} abiertas · ${S.inc.length-ab} resueltas. Pulsa el estado para avanzar el folio.`;
+  const ago=t=>{const m=Math.max(1,Math.round((Date.now()-t)/6e4));return m<60?`Hace ${m} min`:`Hace ${Math.round(m/60)} h`};
+  $('#incList').innerHTML=S.inc.map((i,k)=>`<div class="inc"><div class="h"><b class="mono">${i.f}</b><button class="sm ${i.st==='Resuelto'?'alt':''}" onclick="adv(${k})">${i.st}</button></div>
+  <div>${i.ty} · ${i.b}</div><div class="muted">${i.d}</div><div class="muted">${i.who} · ${i.u} · ${ago(i.t)}</div></div>`).join('');
+}
+function adv(k){const o=['Abierto','En atención','Resuelto'],i=S.inc[k];i.st=o[(o.indexOf(i.st)+1)%3];save();drawInc()}
+function addInc(){
+  const who=$('#iN').value.trim(),d=$('#iD').value.trim();
+  if(!who||!d){toast('Escribe tu nombre y una descripción.');return}
+  S.inc.unshift({f:'INC-2026-0'+(++S.ino),who,b:$('#iB').value,ty:$('#iT').value,u:$('#iU').value,d,st:'Abierto',t:Date.now()});
+  $('#iN').value='';$('#iD').value='';save();drawInc();toast('Folio generado: INC-2026-0'+S.ino)}
+
+// ---- Calculadora
+function roi(){
+  const n=+$('#cN').value,p=+$('#cS').value/100,c=+$('#cC').value,base=270000;
+  $('#cNv').textContent=n;$('#cSv').textContent=Math.round(p*100)+'%';$('#cCv').textContent=fmt(c);
+  const cap=n*c,sv=n*base*p,net=sv*3-cap;
+  const k=(l,v,s)=>`<div class="card kpi"><span class="lbl">${l}</span><div class="big" style="font-size:24px">${v}</div><span class="muted">${s}</span></div>`;
+  $('#roi').innerHTML=k('Inversión inicial',fmt(cap),'Sensores, cableado e instalación')+k('Ahorro anual',fmt(sv),'Agua y electricidad')+k('Recuperación',(cap/sv*12).toFixed(1)+' meses','Punto de equilibrio')+k('Beneficio neto a 3 años',fmt(net),`Relación beneficio/costo ${(sv*3/cap).toFixed(1)}x`);
+}
+
+// ---- Navegación por hash
+const T={tablero:['Tablero de monitoreo','Consumo de agua y energía del área piloto, con alertas visuales.'],datos:['Base de datos','Diseño relacional y registros históricos de consumo.'],gobernanza:['Gobernanza y reportes','Roles, protocolo de atención y participación de la comunidad.'],plan:['Plan ejecutivo','Diagnóstico, costo-beneficio e indicadores de seguimiento.']};
+function route(){
+  let v=location.hash.slice(1);if(!T[v])v='tablero';
+  document.querySelectorAll('section[id^=v-]').forEach(s=>s.hidden=s.id!=='v-'+v);
+  document.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  $('#ttl').textContent=T[v][0];$('#sub').textContent=T[v][1];
+  if(v==='gobernanza')drawInc();if(v==='plan')roi();draw();window.scrollTo(0,0);
+}
+const opts=(all)=>(all?'<option value="">Todas las zonas</option>':'')+B.map(b=>`<option value="${b.id}">${b.n}</option>`).join('');
+$('#fB').innerHTML='<option value="all">Todo el campus piloto</option>'+opts();
+$('#dB').innerHTML=opts(true);$('#iB').innerHTML=opts()+'<option>Sanitarios Planta Baja</option>';
+['#fB','#fP'].forEach(s=>$(s).onchange=draw);['#dB','#dR','#dS'].forEach(s=>$(s).onchange=drawTbl);
+['#cN','#cS','#cC'].forEach(s=>$(s).oninput=roi);
+window.addEventListener('hashchange',route);route();
+setInterval(tick,3000);
+</script>
+</body>
+</html>
